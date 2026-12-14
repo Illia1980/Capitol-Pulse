@@ -48,8 +48,8 @@ const form = document.getElementById("auth-form");
         usernameField.focus();
         return;
       }
-      if (password.length < 8 || password.length > 72) {
-        showStatus("Your password must be between 8 and 72 characters.", true);
+      if (password.length < 8 || new TextEncoder().encode(password).length > 72) {
+        showStatus("Your password must be at least 8 characters and at most 72 bytes.", true);
         passwordField.focus();
         return;
       }
@@ -57,17 +57,18 @@ const form = document.getElementById("auth-form");
         showStatus("Supabase is not connected yet. Add the project URL and publishable key in supabase-config.js, then deploy the username-auth function. See SETUP.md.", true);
         return;
       }
+      const action = mode;
       submitButton.disabled = true;
       submitButton.textContent = mode === "signup" ? "Creating your pass…" : "Opening the members’ hall…";
       try {
         if (!supabaseClient) {
           const sdk = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
           supabaseClient = sdk.createClient(window.CAPITOL_PULSE_SUPABASE.url, window.CAPITOL_PULSE_SUPABASE.publishableKey, {
-            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+            auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
           });
         }
         const { data, error } = await supabaseClient.functions.invoke("username-auth", {
-          body: { action: mode, username: username, password: password }
+          body: { action: action, username: username, password: password }
         });
         if (error) {
           let message = "That username and password could not be accepted.";

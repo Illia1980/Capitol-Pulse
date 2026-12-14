@@ -1,8 +1,8 @@
 # Capitol Pulse: Supabase sign-in setup
 
-The responsive sign-in page and server function are ready. It asks for a username and password only. Visitors can preview the registry without creating an account using the “Continue as a visitor” link. Supabase is still needed for account sign-in.
+The main branch connects to the Capitol-Pulse project. Serve the repository over HTTPS or localhost. The username-auth function and wallet migration are deployed. Signed-in players see their balance on entry. Visitor mode skips the account and wallet queries.
 
-## Connect a Supabase project
+## Connect a different Supabase project
 
 [Open the Supabase dashboard](https://supabase.com/dashboard/projects) to create or choose a project.
 
@@ -23,6 +23,7 @@ The responsive sign-in page and server function are ready. It asks for a usernam
    ```text
    supabase login
    supabase link --project-ref your-project-ref
+   supabase db push
    supabase functions deploy username-auth
    ```
 

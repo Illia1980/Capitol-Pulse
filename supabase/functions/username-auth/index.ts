@@ -18,6 +18,7 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Cache-Control": "no-store",
   "Content-Type": "application/json; charset=utf-8",
 };
 
@@ -42,6 +43,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const rawBody = await request.text();
     if (rawBody.length > 8_000) return respond(413, { error: "The request is too large." });
     payload = JSON.parse(rawBody);
+    if (!payload || typeof payload !== 'object') throw new Error('Invalid request');
   } catch {
     return respond(400, { error: "Send a valid JSON request." });
   }
@@ -51,7 +53,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const password = typeof payload.password === "string" ? payload.password : "";
   if (action !== "login" && action !== "signup") return respond(400, { error: "Choose sign in or create account." });
   if (!/^[a-z0-9._-]{3,24}$/.test(username)) return respond(400, { error: "Choose a valid 3–24 character username." });
-  if (password.length < 8 || password.length > 72) return respond(400, { error: "Your password must be between 8 and 72 characters." });
+  if (password.length < 8 || new TextEncoder().encode(password).length > 72) return respond(400, { error: "Your password must be at least 8 characters and at most 72 bytes." });
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -77,6 +79,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     email: internalEmail(username),
     password,
   });
+  if (error?.status === 429) return respond(429, { error: "Too many attempts. Please wait before trying again." });
   if (error || !data.session) {
     return respond(401, {
       error: action === "signup" ? "Your account was created, but sign-in did not finish. Please sign in again." : "Username or password is incorrect.",

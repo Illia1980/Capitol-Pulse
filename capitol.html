@@ -520,15 +520,40 @@
         const config = window.CAPITOL_PULSE_SUPABASE;
         if (!config?.url || !config?.publishableKey) throw new Error("Supabase is not configured.");
         const sdk = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
-        const client = sdk.createClient(config.url, config.publishableKey, { auth: { persistSession: true, autoRefreshToken: true } });
-        const { data, error } = await client.auth.getSession();
-        if (error || !data?.session) { window.location.replace("index.html"); }
+        const client = sdk.createClient(config.url, config.publishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+        const { data, error } = await client.auth.getUser();
+        if (error || !data?.user) { window.location.replace("index.html"); }
         else {
+          const account = document.createElement("span");
+          account.className = "signout-link";
+          account.style.cursor = "default";
+          account.setAttribute("aria-live", "polite");
+          const name = data.user.user_metadata?.username || "Member";
+          account.textContent = name;
+          signInButton.before(account);
+          client.auth.onAuthStateChange((event, session) => {
+            if (event === "SIGNED_OUT" || (session && session.user.id !== data.user.id)) {
+              window.location.replace("index.html");
+            }
+          });
+          window.addEventListener("pageshow", event => {
+            if (event.persisted) window.location.reload();
+          });
           document.documentElement.classList.remove("auth-pending");
+          client.from("wallets").select("balance").eq("user_id", data.user.id).single()
+            .then(({ data: wallet, error }) => {
+              account.textContent = name + " · " + (error || !wallet ? "Balance unavailable" : wallet.balance.toLocaleString() + " credits");
+            });
           signInButton.addEventListener("click", async function () {
             this.disabled = true;
-            await client.auth.signOut();
-            window.location.replace("index.html");
+            try {
+              const { error } = await client.auth.signOut({ scope: "local" });
+              if (error) throw error;
+              window.location.replace("index.html");
+            } catch {
+              this.disabled = false;
+              this.textContent = "Retry sign out";
+            }
           });
         }
       } catch (_) { window.location.replace("index.html"); }
